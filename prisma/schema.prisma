@@ -1,0 +1,115 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User (médecin)
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String     // hashed with bcryptjs
+  firstName String
+  lastName  String
+  speciality String?   // e.g., "Médecin généraliste"
+  license   String?    // Numéro d'ordre
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  patients      Patient[]
+  consultations Consultation[]
+  auditLogs     AuditLog[]
+
+  @@map("users")
+}
+
+// Patient
+model Patient {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  firstName String
+  lastName  String
+  dateOfBirth DateTime?
+  ald       Boolean    @default(false)  // Affection de Longue Durée
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  consultations Consultation[]
+
+  @@map("patients")
+}
+
+// Consultation
+model Consultation {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  patientId String
+  patient   Patient    @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  
+  textConclusion String  // free text from doctor
+  ageAtConsultation Int?
+  isAld          Boolean @default(false)
+  isDomiciliary  Boolean @default(false)  // visite à domicile
+  isTechnical    Boolean @default(false)  // acte technique
+  
+  suggestedCodes BillingCode[]
+  
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("consultations")
+}
+
+// Billing Code (suggested by AI/rules)
+model BillingCode {
+  id        String     @id @default(cuid())
+  consultationId String
+  consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  
+  code       String     // e.g., "C", "V", "ECG"
+  label      String     // e.g., "Consultation"
+  amount     Float      // Tarif de base (NGAP)
+  confidence Float      // 0-1, confidence score
+  justification String   // Why this code was suggested
+  legalReference String? // Link to CNAM/Ameli/CCAM
+  
+  createdAt DateTime   @default(now())
+
+  @@map("billing_codes")
+}
+
+// Audit Log (for compliance)
+model AuditLog {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  action    String     // e.g., "CREATE_CONSULTATION", "GENERATE_CODES"
+  details   String     // JSON details
+  ipAddress String?
+  
+  createdAt DateTime   @default(now())
+
+  @@map("audit_logs")
+}
+
+// Settings (per user or global)
+model Settings {
+  id        String     @id @default(cuid())
+  key       String     @unique
+  value     String     // JSON value
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("settings")
+}

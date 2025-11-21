@@ -1,0 +1,13 @@
+# Prisma Migrations
+
+This directory contains database migrations.
+
+To create a new migration:
+```bash
+npm run prisma:migrate
+```
+
+To reset the database:
+```bash
+npx prisma migrate reset
+```
